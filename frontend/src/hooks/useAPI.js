@@ -8,8 +8,8 @@ export const useJobs = (token) => {
   return useQuery({
     queryKey: ['jobs', token ?? 'anonymous'],
     queryFn: async () => {
-      const res = await API.get('/jobs', { 
-        headers: { Authorization: token } 
+      const res = await API.get('/jobs', {
+        headers: { Authorization: token }
       });
       return res.data;
     },
@@ -25,8 +25,8 @@ export const useJobById = (id, token) => {
   return useQuery({
     queryKey: ['job', id, token ?? 'anonymous'],
     queryFn: async () => {
-      const res = await API.get(`/jobs/${id}`, { 
-        headers: { Authorization: token } 
+      const res = await API.get(`/jobs/${id}`, {
+        headers: { Authorization: token }
       });
       return res.data;
     },
@@ -63,8 +63,8 @@ export const useApplications = (token) => {
   return useQuery({
     queryKey: ['applications', token ?? 'anonymous'],
     queryFn: async () => {
-      const res = await API.get('/applications', { 
-        headers: { Authorization: token } 
+      const res = await API.get('/user-applications', {
+        headers: { Authorization: token }
       });
       return res.data;
     },
@@ -80,8 +80,8 @@ export const useApplicants = (jobId, token) => {
   return useQuery({
     queryKey: ['applicants', jobId, token ?? 'anonymous'],
     queryFn: async () => {
-      const res = await API.get(`/applicants/${jobId}`, { 
-        headers: { Authorization: token } 
+      const res = await API.get(`/applicants/${jobId}`, {
+        headers: { Authorization: token }
       });
       return res.data;
     },
@@ -97,9 +97,9 @@ export const useUpdateApplicationStatus = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ applicationId, token, status }) => {
-      const res = await API.put(`/applications/${applicationId}`, 
-        { status }, 
+    mutationFn: async ({ applicationId, jobId, token, status }) => {
+      const res = await API.put(`/applications/${applicationId}/status`,
+        { status },
         { headers: { Authorization: token } }
       );
       return res.data;
@@ -112,14 +112,14 @@ export const useUpdateApplicationStatus = () => {
 };
 
 /**
- * Hook to fetchapplicants stats (admin)
+ * Hook to fetch applicants stats (admin)
  */
 export const useJobStats = (token) => {
   return useQuery({
     queryKey: ['jobStats', token ?? 'anonymous'],
     queryFn: async () => {
-      const res = await API.get('/jobs', { 
-        headers: { Authorization: token } 
+      const res = await API.get('/jobs', {
+        headers: { Authorization: token }
       });
       return res.data;
     },

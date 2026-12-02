@@ -1,6 +1,13 @@
 import axios from "axios";
 
-const base = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+const configuredBase =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+const normalizedBase = configuredBase.replace(/\/+$/, "");
+const base = normalizedBase.endsWith("/api")
+  ? normalizedBase
+  : `${normalizedBase}/api`;
+
 const API = axios.create({ baseURL: base });
 
 // Response interceptor to handle global network dropouts
@@ -15,7 +22,7 @@ API.interceptors.response.use(
       // Dispatches a global window event that App.jsx listens to for the Fallback UI
       window.dispatchEvent(new Event("apiNetworkError"));
     }
-    
+
     // Pass the error handle back to the calling component so local try/catch blocks still work
     return Promise.reject(error);
   }
