@@ -1,10 +1,9 @@
 const LRU = require('lru-cache');
 
-// In-memory LRU cache with 100 items max, 10 min TTL
+// In-memory LRU cache with 100 items max, 10 min default TTL
 const memoryCache = new LRU({
   max: 100,
-  ttl: 1000 * 60 * 10, // 10 minutes
-  updateAgeOnGet: true
+  maxAge: 1000 * 60 * 10
 });
 
 /**
@@ -20,7 +19,7 @@ async function memoize(key, fn, ttl = 1000 * 60 * 5) {
   }
   
   const result = await fn();
-  memoryCache.set(key, result, { ttl });
+  memoryCache.set(key, result, ttl);
   return result;
 }
 
@@ -28,7 +27,7 @@ async function memoize(key, fn, ttl = 1000 * 60 * 5) {
  * Set cache value
  */
 function setCache(key, value, ttl = 1000 * 60 * 5) {
-  memoryCache.set(key, value, { ttl });
+  memoryCache.set(key, value, ttl);
 }
 
 /**

@@ -23,9 +23,23 @@ const JobCard = memo(function JobCard({
     onApply(e, job._id);
   }, [job._id, onApply]);
 
-  // Memoize skill filtering
+  // Memoize skill filtering and normalize both string and array API formats
   const displaySkills = React.useMemo(() => {
-    return job.skills?.slice(0, 3) || [];
+    if (Array.isArray(job.skills)) {
+      return job.skills
+        .filter((skill) => typeof skill === "string" && skill.trim())
+        .slice(0, 3);
+    }
+
+    if (typeof job.skills === "string") {
+      return job.skills
+        .split(",")
+        .map((skill) => skill.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+    }
+
+    return [];
   }, [job.skills]);
 
   return (
@@ -133,8 +147,8 @@ const JobCard = memo(function JobCard({
           <button
             className="btn btn-sm fw-bold"
             style={{
-              backgroundColor: job.isApplied ? "#e5e7eb" : "#0f172a",
-              color: job.isApplied ? "#6b7280" : "#ffffff",
+              backgroundColor: job.isApplied ? "#dcfce7" : "#0f172a",
+              color: job.isApplied ? "#15803d" : "#ffffff",
               border: "none",
               borderRadius: "20px",
               padding: "6px 16px",

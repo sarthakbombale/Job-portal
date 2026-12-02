@@ -11,8 +11,9 @@ function cacheMiddleware(ttl = 1000 * 60 * 5) {
       return next();
     }
 
-    // Create cache key from URL and user (if authenticated)
-    const userId = req.user ? req.user.id : 'anonymous';
+    // Create a user-specific cache key so another user's applied status is never reused
+    const authHeader = req.headers.authorization || '';
+    const userId = req.user?.id || authHeader || 'anonymous';
     const cacheKey = `${userId}:${req.originalUrl}`;
 
     // Check if data exists in cache

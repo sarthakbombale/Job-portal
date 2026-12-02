@@ -9,10 +9,12 @@ import {
   ArrowLeft, Building2, MapPin, IndianRupee, 
   Briefcase, CheckCircle2, Calendar, Sparkles, Clock3, BadgeCheck
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 function JobDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [resumeFile, setResumeFile] = useState(null);
@@ -69,8 +71,16 @@ function JobDetails() {
       await API.post(`/apply/${id}`, form, { headers: { Authorization: `Bearer ${token}` } });
       toast.success("Application successful! 🚀");
       setJob(prev => ({ ...prev, isApplied: true }));
+      queryClient.setQueryData(['jobs', token ?? 'anonymous'], (oldJobs) =>
+        Array.isArray(oldJobs)
+          ? oldJobs.map((item) => item._id === id ? { ...item, isApplied: true } : item)
+          : oldJobs
+      );
       setResumeFile(null);
       setResumePreview(null);
+
+      // Invalidate and refetch the job query to update cached data
+      queryClient.invalidateQueries({ queryKey: ['job', id, token ?? 'anonymous'] });
     } catch (err) {
       console.error('Apply failed', { url: err.config?.url, data: err.response?.data, status: err.response?.status, message: err.message });
       toast.error(err.response?.data?.msg || `Error applying (${err.response?.status || 'network'})`);
@@ -91,6 +101,12 @@ function JobDetails() {
   );
 
   if (!job) return <div className="text-center py-5">Job not found.</div>;
+
+  const displaySkills = Array.isArray(job?.skills)
+    ? job.skills.filter((skill) => typeof skill === "string" && skill.trim())
+    : typeof job?.skills === "string"
+      ? job.skills.split(',').map((skill) => skill.trim()).filter(Boolean)
+      : [];
 
   return (
     <div className="container py-4 py-md-5" style={{ maxWidth: "1120px", fontFamily: "'Inter', sans-serif" }}>
@@ -153,7 +169,7 @@ function JobDetails() {
             <section>
               <h6 className="section-eyebrow mb-3">Required Skills</h6>
               <div className="d-flex flex-wrap gap-2">
-                {job.skills?.split(',').map((s, i) => (
+                {displaySkills?.map((s, i) => (
                   <span key={i} className="skill-pill-detail">
                     {s.trim()}
                   </span>
@@ -222,7 +238,7 @@ function JobDetails() {
 
               {job.isApplied && (
                 <button className="btn w-100 py-3 rounded-pill fw-black text-uppercase shadow-sm btn-light text-success border border-success" disabled>
-                  <CheckCircle2 size={16} className="me-2" /> Application Sent
+                  <CheckCircle2 size={16} className="me-2" /> I Applied
                 </button>
               )}
             </div>

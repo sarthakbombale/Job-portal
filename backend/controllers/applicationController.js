@@ -2,6 +2,7 @@ const Application = require("../models/Application");
 const User = require("../models/User");
 const { sendMail } = require("../utils/mailer");
 const { renderTemplate } = require("../utils/emailTemplate");
+const { invalidateCache } = require("../middleware/cacheMiddleware");
 
 // Helper function to format date
 const formatDate = (date) => {
@@ -36,7 +37,11 @@ exports.applyJob = async (req, res) => {
     if (resumeMeta) payload.resume = resumeMeta;
 
     const app = await Application.create(payload);
+    invalidateCache("jobs");
     res.json(app);
+
+    // Invalidate cache for job-list responses for this candidate
+    await invalidateCache(req.user.id, 'job-list');
   } catch (err) {
     console.error('Apply Job Error:', err);
     if (err.code === 11000) return res.status(400).json({ msg: 'Already applied' });

@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 /* eslint-disable no-unused-vars */
@@ -20,6 +21,7 @@ function Jobs({ searchTerm }) {
   });
 
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const token = localStorage.getItem("token");
   const name = localStorage.getItem("name");
   const jobsPerPage = 6;
@@ -109,12 +111,17 @@ function Jobs({ searchTerm }) {
     e.stopPropagation();
     try {
       await applyMutation.mutateAsync({ jobId: id, token, formData: {} });
+      queryClient.setQueryData(['jobs', token ?? 'anonymous'], (oldJobs) =>
+        Array.isArray(oldJobs)
+          ? oldJobs.map((job) => job._id === id ? { ...job, isApplied: true } : job)
+          : oldJobs
+      );
       toast.success("Application successful! 🚀");
       refetch(); // Refetch jobs to update applied status
     } catch (err) {
       toast.error(err.response?.data?.msg || "Error applying");
     }
-  }, [applyMutation, token, refetch]);
+  }, [applyMutation, token, refetch, queryClient]);
 
   // Memoize active filter count
   const activeFilterCount = useMemo(() =>
