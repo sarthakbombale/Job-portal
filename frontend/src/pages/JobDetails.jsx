@@ -83,7 +83,13 @@ function JobDetails() {
       queryClient.invalidateQueries({ queryKey: ['job', id, token ?? 'anonymous'] });
     } catch (err) {
       console.error('Apply failed', { url: err.config?.url, data: err.response?.data, status: err.response?.status, message: err.message });
-      toast.error(err.response?.data?.msg || `Error applying (${err.response?.status || 'network'})`);
+      const message = err.response?.data?.msg || `Error applying (${err.response?.status || 'network'})`;
+      if (message.toLowerCase().includes("already applied")) {
+        setJob(prev => prev ? { ...prev, isApplied: true } : prev);
+        queryClient.invalidateQueries({ queryKey: ['job', id, token ?? 'anonymous'] });
+        queryClient.invalidateQueries({ queryKey: ['jobs', token ?? 'anonymous'] });
+      }
+      toast.error(message);
     }
   };
 

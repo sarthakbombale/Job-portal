@@ -119,7 +119,15 @@ function Jobs({ searchTerm }) {
       toast.success("Application successful! 🚀");
       refetch(); // Refetch jobs to update applied status
     } catch (err) {
-      toast.error(err.response?.data?.msg || "Error applying");
+      const message = err.response?.data?.msg || "Error applying";
+      if (message.toLowerCase().includes("already applied")) {
+        queryClient.setQueryData(['jobs', token ?? 'anonymous'], (oldJobs) =>
+          Array.isArray(oldJobs)
+            ? oldJobs.map((job) => job._id === id ? { ...job, isApplied: true } : job)
+            : oldJobs
+        );
+      }
+      toast.error(message);
     }
   }, [applyMutation, token, refetch, queryClient]);
 

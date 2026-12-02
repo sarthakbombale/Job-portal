@@ -37,11 +37,10 @@ exports.applyJob = async (req, res) => {
     if (resumeMeta) payload.resume = resumeMeta;
 
     const app = await Application.create(payload);
-    invalidateCache("jobs");
-    res.json(app);
 
-    // Invalidate cache for job-list responses for this candidate
-    await invalidateCache(req.user.id, 'job-list');
+    // Clear cache before responding so future job-list/detail requests read fresh state.
+    invalidateCache();
+    res.status(201).json(app);
   } catch (err) {
     console.error('Apply Job Error:', err);
     if (err.code === 11000) return res.status(400).json({ msg: 'Already applied' });
@@ -139,7 +138,7 @@ exports.updateStatus = async (req, res) => {
 
     res.json({ msg: 'Status updated', app });
   } catch (err) {
-    console.error('Update Application Status Error:', err);
-    res.status(500).json({ msg: 'Server error updating status' });
+    console.error("Update Application Status Error:", err);
+    res.status(500).json({ msg: "Server error updating status" });
   }
 };
