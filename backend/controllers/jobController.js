@@ -1,6 +1,5 @@
 const Job = require("../models/Job");
 const Application = require("../models/Application");
-const jwt = require("jsonwebtoken");
 const { invalidateCache } = require("../middleware/cacheMiddleware");
 
 // CREATE JOB (ADMIN) - Corrected to include all fields
@@ -43,35 +42,29 @@ exports.createJob = async (req, res) => {
 // GET ALL JOBS (With "Already Applied" Logic)
 exports.getJobs = async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
+    if (!req.user?.id) {
+      return res.status(401).json({ msg: "Unauthorized" });
+    }
 
-    const [jobs, appliedJobIds] = await Promise.all([
+    const [jobs, applications] = await Promise.all([
       Job.find({})
         .sort({ createdAt: -1 })
         .select("title description location salary experience skills companyName companyLogo createdAt")
         .lean(),
-      (async () => {
-        if (!authHeader) return [];
-
-        try {
-          const token = authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : authHeader;
-          const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-          const userApplications = await Application.find({ userId: decoded.id })
-            .select("jobId")
-            .lean();
-
-          return userApplications.map(app => app.jobId.toString());
-        } catch (tokenErr) {
-          console.log("Invalid token in getJobs");
-          return [];
-        }
-      })()
+      Application.find({ userId: req.user.id })
+        .select("jobId")
+        .lean()
     ]);
+
+    const appliedJobIds = new Set(
+      applications
+        .filter(app => app.jobId)
+        .map(app => app.jobId.toString())
+    );
 
     res.json(jobs.map(job => ({
       ...job,
-      isApplied: appliedJobIds.includes(job._id.toString())
+      isApplied: appliedJobIds.has(job._id.toString())
     })));
   } catch (err) {
     console.error("Error fetching jobs:", err);
@@ -114,30 +107,14 @@ exports.deleteJob = async (req, res) => {
 
 exports.getJobById = async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
-
-    const [job, isApplied] = await Promise.all([
+    const [job, application] = await Promise.all([
       Job.findById(req.params.id)
         .select("title description location salary experience skills companyName companyLogo createdAt")
         .lean(),
-      (async () => {
-        if (!authHeader) return false;
-
-        try {
-          const token = authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : authHeader;
-          const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-          const application = await Application.exists({
-            jobId: req.params.id,
-            userId: decoded.id
-          });
-
-          return Boolean(application);
-        } catch (tokenErr) {
-          console.log("Token verification failed in getJobById");
-          return false;
-        }
-      })()
+      Application.exists({
+        jobId: req.params.id,
+        userId: req.user.id
+      })
     ]);
 
     if (!job) {
@@ -146,7 +123,7 @@ exports.getJobById = async (req, res) => {
 
     res.json({
       ...job,
-      isApplied
+      isApplied: Boolean(application)
     });
   } catch (err) {
     console.error(err.message);

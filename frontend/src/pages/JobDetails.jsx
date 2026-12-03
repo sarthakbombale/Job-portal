@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import API from "../api";
 import { toast } from "react-toastify";
@@ -19,6 +19,9 @@ function JobDetails() {
   const [loading, setLoading] = useState(true);
   const [resumeFile, setResumeFile] = useState(null);
   const [resumePreview, setResumePreview] = useState(null);
+  const [applying, setApplying] = useState(false);
+  const applyingRef = useRef(false);
+  const applyLock = useRef(false);
 
   useEffect(() => {
     const fetchJob = async () => {
@@ -61,15 +64,28 @@ function JobDetails() {
   }, [id, navigate]);
 
   const apply = async () => {
+    if (applyingRef.current || applying || job?.isApplied) return;
+
+    applyingRef.current = true;
     try {
+      setApplying(true);
       const token = localStorage.getItem("token");
+      if (!token) {
+        toast.error("Please login again");
+        navigate("/login");
+        return;
+      }
       if (!id || id === 'undefined' || id === 'null') return;
 
       const form = new FormData();
       if (resumeFile) form.append('resume', resumeFile);
 
-      await API.post(`/apply/${id}`, form, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await API.post(`/apply/${id}`, form, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
       toast.success("Application successful! 🚀");
+
       setJob(prev => ({ ...prev, isApplied: true }));
       queryClient.setQueryData(['jobs', token ?? 'anonymous'], (oldJobs) =>
         Array.isArray(oldJobs)
@@ -84,12 +100,10 @@ function JobDetails() {
     } catch (err) {
       console.error('Apply failed', { url: err.config?.url, data: err.response?.data, status: err.response?.status, message: err.message });
       const message = err.response?.data?.msg || `Error applying (${err.response?.status || 'network'})`;
-      if (message.toLowerCase().includes("already applied")) {
-        setJob(prev => prev ? { ...prev, isApplied: true } : prev);
-        queryClient.invalidateQueries({ queryKey: ['job', id, token ?? 'anonymous'] });
-        queryClient.invalidateQueries({ queryKey: ['jobs', token ?? 'anonymous'] });
-      }
       toast.error(message);
+    } finally {
+      setApplying(false);
+      applyingRef.current = false;
     }
   };
 
@@ -236,8 +250,9 @@ function JobDetails() {
                     onClick={apply}
                     className="btn w-100 py-3 rounded-pill fw-black text-uppercase shadow-sm btn-dark"
                     style={{ fontSize: '12px' }}
+                    disabled={applying}
                   >
-                    Apply now
+                    {applying ? 'Applying...' : 'Apply now'}
                   </button>
                 </>
               )}

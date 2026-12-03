@@ -1,5 +1,7 @@
 const Application = require("../models/Application");
 const User = require("../models/User");
+const Job = require("../models/Job");
+const mongoose = require("mongoose");
 const { sendMail } = require("../utils/mailer");
 const { renderTemplate } = require("../utils/emailTemplate");
 const { invalidateCache } = require("../middleware/cacheMiddleware");
@@ -19,10 +21,29 @@ exports.applyJob = async (req, res) => {
   try {
     const { jobId } = req.params;
 
-    const alreadyApplied = await Application.findOne({ userId: req.user.id, jobId });
-    if (alreadyApplied) return res.status(400).json({ msg: "Already applied" });
+    if (!req.user?.id) {
+      return res.status(401).json({ msg: "Unauthorized" });
+    }
 
-    // If multer saved a file, include metadata
+    if (!mongoose.isValidObjectId(jobId)) {
+      return res.status(400).json({ msg: "Invalid job ID" });
+    }
+
+    const jobExists = await Job.exists({ _id: jobId });
+    if (!jobExists) {
+      return res.status(404).json({ msg: "Job not found" });
+    }
+
+    const existingApplication = await Application.findOne({
+      userId: req.user.id,
+      jobId
+    });
+    if (existingApplication) {
+      return res.status(200).json({
+        app: existingApplication
+      });
+    }
+
     const resumeMeta = req.file
       ? {
           filename: req.file.filename,
@@ -36,15 +57,28 @@ exports.applyJob = async (req, res) => {
     const payload = { userId: req.user.id, jobId };
     if (resumeMeta) payload.resume = resumeMeta;
 
-    const app = await Application.create(payload);
-
-    // Clear cache before responding so future job-list/detail requests read fresh state.
-    invalidateCache();
-    res.status(201).json(app);
+    try {
+      const app = await Application.create(payload);
+      invalidateCache();
+      return res.status(201).json({ alreadyApplied: false, app });
+    } catch (err) {
+      // Another request may have created the same application concurrently.
+      if (err.code === 11000) {
+        const app = await Application.findOne({ userId: req.user.id, jobId });
+        invalidateCache();
+        return res.status(200).json({
+          app
+        });
+      }
+      throw err;
+    }
   } catch (err) {
-    console.error('Apply Job Error:', err);
-    if (err.code === 11000) return res.status(400).json({ msg: 'Already applied' });
-    res.status(500).json({ msg: 'Server error while applying' });
+    console.error("Apply Job Error:", err);
+
+    return res.status(500).json({
+      msg: "Server error while applying",
+      error: err.message
+    });
   }
 };
 

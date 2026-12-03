@@ -2,21 +2,27 @@ const jwt = require("jsonwebtoken");
 
 // VERIFY TOKEN
 exports.auth = (req, res, next) => {
-  let token = req.headers.authorization;
+  const authorization = req.headers.authorization;
 
-  if (!token) return res.status(401).json({ msg: "No token" });
+  if (!authorization) {
+    return res.status(401).json({ msg: "No token" });
+  }
 
   try {
-    // 💡 FIX: Strip "Bearer " from the start of the string
-    if (token.startsWith("Bearer ")) {
-      token = token.split(" ")[1]; 
+    const token = authorization.startsWith("Bearer ")
+      ? authorization.slice(7).trim()
+      : authorization.trim();
+
+    if (!token) {
+      return res.status(401).json({ msg: "No token" });
     }
 
-    // Now verify ONLY the actual token string
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Attach the decoded payload (id and role) to the request object
-    req.user = decoded; 
+    if (!decoded?.id) {
+      return res.status(401).json({ msg: "Invalid token" });
+    }
+
+    req.user = { id: String(decoded.id), role: decoded.role };
     next();
   } catch (err) {
     console.error("JWT Auth Error:", err.message);

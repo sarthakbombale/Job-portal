@@ -12,7 +12,7 @@ const {
 const { auth, admin } = require("../middleware/authMiddleware");
 
 // Do not cache personalized GET responses: they contain isApplied for the current user.
-router.get("/jobs", getJobs);
+router.get("/jobs", auth, getJobs);
 router.get("/jobs/:id", auth, getJobById);
 
 router.post("/jobs", auth, admin, createJob);

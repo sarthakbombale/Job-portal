@@ -9,7 +9,8 @@ const JobCard = memo(function JobCard({
   onApply, 
   getRelativeTime, 
   token,
-  loading 
+  loading,
+  applying = false
 }) {
   const navigate = useNavigate();
 
@@ -153,13 +154,13 @@ const JobCard = memo(function JobCard({
               borderRadius: "20px",
               padding: "6px 16px",
               fontSize: "12px",
-              cursor: job.isApplied ? "not-allowed" : "pointer",
+              cursor: job.isApplied || applying ? "not-allowed" : "pointer",
               transition: "all 0.2s"
             }}
             onClick={handleApply}
-            disabled={job.isApplied || loading}
+            disabled={job.isApplied || loading || applying}
           >
-            {job.isApplied ? "Applied" : "Apply Now"}
+            {job.isApplied ? "Applied" : applying ? "Applying..." : "Apply Now"}
           </button>
           <ArrowRight size={18} className="text-muted" />
         </div>
@@ -172,6 +173,7 @@ const JobCard = memo(function JobCard({
     prevProps.job._id === nextProps.job._id &&
     prevProps.job.isApplied === nextProps.job.isApplied &&
     prevProps.loading === nextProps.loading &&
+    prevProps.applying === nextProps.applying &&
     prevProps.searchTerm === nextProps.searchTerm
   );
 });

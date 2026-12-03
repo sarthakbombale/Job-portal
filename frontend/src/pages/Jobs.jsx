@@ -13,6 +13,8 @@ import { useJobs, useApplyJob } from "../hooks/useAPI";
 function Jobs({ searchTerm }) {
   const [locationQuery, setLocationQuery] = React.useState("");
   const [showMobileFilters, setShowMobileFilters] = React.useState(false);
+  const [applyingJobIds, setApplyingJobIds] = React.useState(() => new Set());
+  const applyingJobIdsRef = React.useRef(new Set());
   const [currentPage, setCurrentPage] = React.useState(1);
   const [selectedFilters, setSelectedFilters] = React.useState({
     location: [],
@@ -109,27 +111,41 @@ function Jobs({ searchTerm }) {
   // Memoize apply handler
   const handleApply = useCallback(async (e, id) => {
     e.stopPropagation();
+
+    const selectedJob = jobs.find((job) => job._id === id);
+    if (selectedJob?.isApplied || applyingJobIdsRef.current.has(id)) return;
+
+    applyingJobIdsRef.current.add(id);
+    setApplyingJobIds(previous => {
+      const next = new Set(previous);
+      next.add(id);
+      return next;
+    });
+
     try {
       await applyMutation.mutateAsync({ jobId: id, token, formData: {} });
+
       queryClient.setQueryData(['jobs', token ?? 'anonymous'], (oldJobs) =>
         Array.isArray(oldJobs)
           ? oldJobs.map((job) => job._id === id ? { ...job, isApplied: true } : job)
           : oldJobs
       );
+
       toast.success("Application successful! 🚀");
-      refetch(); // Refetch jobs to update applied status
+
+      await refetch();
     } catch (err) {
       const message = err.response?.data?.msg || "Error applying";
-      if (message.toLowerCase().includes("already applied")) {
-        queryClient.setQueryData(['jobs', token ?? 'anonymous'], (oldJobs) =>
-          Array.isArray(oldJobs)
-            ? oldJobs.map((job) => job._id === id ? { ...job, isApplied: true } : job)
-            : oldJobs
-        );
-      }
       toast.error(message);
+    } finally {
+      applyingJobIdsRef.current.delete(id);
+      setApplyingJobIds(previous => {
+        const next = new Set(previous);
+        next.delete(id);
+        return next;
+      });
     }
-  }, [applyMutation, token, refetch, queryClient]);
+  }, [jobs, applyingJobIds, applyMutation, token, refetch, queryClient]);
 
   // Memoize active filter count
   const activeFilterCount = useMemo(() =>
@@ -257,6 +273,7 @@ function Jobs({ searchTerm }) {
                           getRelativeTime={getRelativeTime}
                           token={token}
                           loading={loading}
+                          applying={applyingJobIds.has(uniqueKey)}
                         />
                       );
                     })
